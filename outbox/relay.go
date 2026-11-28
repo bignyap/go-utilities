@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/bignyap/go-utilities/pubsub"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -113,12 +113,12 @@ type OutboxEventRecord struct {
 type Relay struct {
 	pool      *pgxpool.Pool
 	publisher StreamPublisher
-	logger    api.Logger
+	logger    logger.Logger
 	config    RelayConfig
 }
 
 // NewRelay creates a new Outbox Relay instance.
-func NewRelay(pool *pgxpool.Pool, publisher StreamPublisher, logger api.Logger, opts ...RelayOption) *Relay {
+func NewRelay(pool *pgxpool.Pool, publisher StreamPublisher, log logger.Logger, opts ...RelayOption) *Relay {
 	cfg := RelayConfig{
 		BatchSize:       DefaultBatchSize,
 		PollInterval:    DefaultPollInterval,
@@ -133,9 +133,9 @@ func NewRelay(pool *pgxpool.Pool, publisher StreamPublisher, logger api.Logger, 
 		}
 	}
 
-	var l api.Logger
-	if logger != nil {
-		l = logger.WithComponent("outbox-relay")
+	var l logger.Logger = &logger.DefaultLogger{}
+	if log != nil {
+		l = log.WithComponent("outbox-relay")
 	}
 
 	return &Relay{
@@ -156,15 +156,15 @@ func (r *Relay) Start(ctx context.Context) error {
 		return errors.New("stream publisher cannot be nil")
 	}
 
-	r.logInfo(ctx, "Starting Outbox Relay worker",
-		api.String("channel", r.config.ChannelName),
-		api.Int("batch_size", r.config.BatchSize),
-		api.Duration("fallback_interval", r.config.PollInterval),
+	r.logger.Info(ctx, "Starting Outbox Relay worker",
+		logger.String("channel", r.config.ChannelName),
+		logger.Int("batch_size", r.config.BatchSize),
+		logger.Duration("fallback_interval", r.config.PollInterval),
 	)
 
 	for {
 		if ctx.Err() != nil {
-			r.logInfo(ctx, "Outbox Relay worker stopped gracefully", api.String("reason", ctx.Err().Error()))
+			r.logger.Info(ctx, "Outbox Relay worker stopped gracefully", logger.String("reason", ctx.Err().Error()))
 			return ctx.Err()
 		}
 
@@ -173,7 +173,7 @@ func (r *Relay) Start(ctx context.Context) error {
 			if errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "closed pool") {
 				return err
 			}
-			r.logWarn(ctx, "Outbox notification listener encountered error, reconnecting in 1s", api.String("error", err.Error()))
+			r.logger.Warn(ctx, "Outbox notification listener encountered error, reconnecting in 1s", logger.String("error", err.Error()))
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -196,7 +196,7 @@ func (r *Relay) listenAndDrain(ctx context.Context) error {
 		return fmt.Errorf("failed to execute LISTEN: %w", err)
 	}
 
-	r.logDebug(ctx, "Listening for outbox notification signals", api.String("channel", r.config.ChannelName))
+	r.logger.Debug(ctx, "Listening for outbox notification signals", logger.String("channel", r.config.ChannelName))
 
 	for {
 		if ctx.Err() != nil {
@@ -210,7 +210,7 @@ func (r *Relay) listenAndDrain(ctx context.Context) error {
 				if errors.Is(drainErr, context.Canceled) || strings.Contains(drainErr.Error(), "closed pool") {
 					return drainErr
 				}
-				r.logError(ctx, "Error draining outbox batch", drainErr)
+				r.logger.Error(ctx, "Error draining outbox batch", drainErr)
 				break
 			}
 			if count < r.config.BatchSize {
@@ -315,19 +315,19 @@ func (r *Relay) drainBatch(ctx context.Context) (int, error) {
 
 		_, pubErr := r.publisher.PublishStream(ctx, rec.StreamName, streamPayload, streamOpts...)
 		if pubErr != nil {
-			r.logWarn(ctx, "Failed to publish outbox event to stream",
-				api.Int64("event_id", rec.ID),
-				api.String("stream", rec.StreamName),
-				api.String("event_type", rec.EventType),
-				api.String("error", pubErr.Error()),
+			r.logger.Warn(ctx, "Failed to publish outbox event to stream",
+				logger.Int64("event_id", rec.ID),
+				logger.String("stream", rec.StreamName),
+				logger.String("event_type", rec.EventType),
+				logger.String("error", pubErr.Error()),
 			)
 
 			// If the event has reached max retries, move to dead letter queue
 			if rec.RetryCount+1 >= r.config.MaxRetries {
-				r.logError(ctx, "Outbox event exceeded max retries, moving to dead-letter queue", pubErr,
-					api.Int64("event_id", rec.ID),
-					api.String("stream", rec.StreamName),
-					api.String("event_type", rec.EventType),
+				r.logger.Error(ctx, "Outbox event exceeded max retries, moving to dead-letter queue", pubErr,
+					logger.Int64("event_id", rec.ID),
+					logger.String("stream", rec.StreamName),
+					logger.String("event_type", rec.EventType),
 				)
 				if r.config.DLQStream != "" {
 					dlqPayload := map[string]interface{}{
@@ -346,12 +346,12 @@ func (r *Relay) drainBatch(ctx context.Context) (int, error) {
 				}
 				deadLetterErr := fmt.Sprintf("DEAD_LETTER: %v", pubErr)
 				if _, execErr := tx.Exec(ctx, updateRetrySQL, rec.ID, deadLetterErr); execErr != nil {
-					r.logError(ctx, "Failed to update outbox event dead-letter status", execErr, api.Int64("event_id", rec.ID))
+					r.logger.Error(ctx, "Failed to update outbox event dead-letter status", execErr, logger.Int64("event_id", rec.ID))
 				}
 			} else {
 				// Increment retry count inside the transaction
 				if _, execErr := tx.Exec(ctx, updateRetrySQL, rec.ID, pubErr.Error()); execErr != nil {
-					r.logError(ctx, "Failed to update outbox event retry count", execErr, api.Int64("event_id", rec.ID))
+					r.logger.Error(ctx, "Failed to update outbox event retry count", execErr, logger.Int64("event_id", rec.ID))
 				}
 			}
 			continue
@@ -363,10 +363,10 @@ func (r *Relay) drainBatch(ctx context.Context) (int, error) {
 			Publish(ctx context.Context, channel string, message interface{}) error
 		}); ok {
 			if bErr := broadcaster.Publish(ctx, rec.StreamName, rec.Payload); bErr != nil {
-				r.logWarn(ctx, "Failed to broadcast outbox event to pubsub channel",
-					api.Int64("event_id", rec.ID),
-					api.String("channel", rec.StreamName),
-					api.String("error", bErr.Error()),
+				r.logger.Warn(ctx, "Failed to broadcast outbox event to pubsub channel",
+					logger.Int64("event_id", rec.ID),
+					logger.String("channel", rec.StreamName),
+					logger.String("error", bErr.Error()),
 				)
 			}
 		}
@@ -390,34 +390,10 @@ func (r *Relay) drainBatch(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("failed to commit outbox drain transaction: %w", err)
 	}
 
-	r.logDebug(ctx, "Successfully processed outbox batch",
-		api.Int("batch_size", len(records)),
-		api.Int("success_count", len(successfulIDs)),
+	r.logger.Debug(ctx, "Successfully processed outbox batch",
+		logger.Int("batch_size", len(records)),
+		logger.Int("success_count", len(successfulIDs)),
 	)
 
 	return len(records), nil
-}
-
-func (r *Relay) logInfo(ctx context.Context, msg string, fields ...api.Field) {
-	if r.logger != nil {
-		r.logger.Info(ctx, msg, fields...)
-	}
-}
-
-func (r *Relay) logDebug(ctx context.Context, msg string, fields ...api.Field) {
-	if r.logger != nil {
-		r.logger.Debug(ctx, msg, fields...)
-	}
-}
-
-func (r *Relay) logWarn(ctx context.Context, msg string, fields ...api.Field) {
-	if r.logger != nil {
-		r.logger.Warn(ctx, msg, fields...)
-	}
-}
-
-func (r *Relay) logError(ctx context.Context, msg string, err error, fields ...api.Field) {
-	if r.logger != nil {
-		r.logger.Error(ctx, msg, err, fields...)
-	}
 }

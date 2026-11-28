@@ -6,7 +6,7 @@ import (
 )
 
 func StrTo[T any](str string, converter Converter[T]) (T, error) {
-	return ConvertString(str, converter)
+	return converter.Convert(str)
 }
 
 // +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -70,110 +70,53 @@ func StrToUnixNullTime(str string) (sql.NullInt64, error) {
 
 // ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-type Nullable interface {
-	IsValid() bool
-}
-
-type MyNullString struct {
-	sql.NullString
-}
-
-type MyNullBool struct {
-	sql.NullBool
-}
-
-type MyNullInt32 struct {
-	sql.NullInt32
-}
-
-type MyNullInt64 struct {
-	sql.NullInt64
-}
-
-type MyNullTime struct {
-	sql.NullTime
-}
-
-func (n MyNullString) IsValid() bool {
-	return n.Valid
-}
-
-func (n MyNullBool) IsValid() bool {
-	return n.Valid
-}
-
-func (n MyNullInt32) IsValid() bool {
-	return n.Valid
-}
-
-func (n MyNullInt64) IsValid() bool {
-	return n.Valid
-}
-
-func (n MyNullTime) IsValid() bool {
-	return n.Valid
-}
-
-func NullToPointer[T Nullable, P any](input *T, converter func(*T) P) *P {
-	if input == nil || !(*input).IsValid() {
+func nullToPtr[T any](valid bool, val T) *T {
+	if !valid {
 		return nil
 	}
-	val := converter(input)
 	return &val
 }
 
-func FromNullString(input *MyNullString) string {
-	return input.String
-}
-
-func FromNullBool(input *MyNullBool) bool {
-	return input.Bool
-}
-
-func FromNullInt32(input *MyNullInt32) int {
-	return int(input.Int32)
-}
-
-func FromNullInt64(input *MyNullInt64) int {
-	return int(input.Int64)
-}
-
-func FromNullTime(input *MyNullTime) time.Time {
-	return time.Time(input.Time)
-}
-
-func FromNullInt32ToTime(input *MyNullInt32) time.Time {
-	return FromUnixTime32(input.Int32)
-}
-
 func NullStrToStr(input *sql.NullString) *string {
-	val := MyNullString{NullString: *input}
-	return NullToPointer(&val, FromNullString)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, input.String)
 }
 
 func NullBoolToBool(input *sql.NullBool) *bool {
-	val := MyNullBool{NullBool: *input}
-	return NullToPointer(&val, FromNullBool)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, input.Bool)
 }
 
 func NullInt32ToInt(input *sql.NullInt32) *int {
-	val := MyNullInt32{NullInt32: *input}
-	return NullToPointer(&val, FromNullInt32)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, int(input.Int32))
 }
 
 func NullInt64ToInt(input *sql.NullInt64) *int {
-	val := MyNullInt64{NullInt64: *input}
-	return NullToPointer(&val, FromNullInt64)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, int(input.Int64))
 }
 
 func NullTimeToTime(input *sql.NullTime) *time.Time {
-	val := MyNullTime{NullTime: *input}
-	return NullToPointer(&val, FromNullTime)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, input.Time)
 }
 
 func NullInt32ToTime(input *sql.NullInt32) *time.Time {
-	val := MyNullInt32{NullInt32: *input}
-	return NullToPointer(&val, FromNullInt32ToTime)
+	if input == nil {
+		return nil
+	}
+	return nullToPtr(input.Valid, FromUnixTime32(input.Int32))
 }
 
 // +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++

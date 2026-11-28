@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"sync"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/gorilla/websocket"
 )
 
@@ -31,7 +31,7 @@ type Client struct {
 	conn     *websocket.Conn
 	send     chan []byte
 	hub      HubInterface
-	logger   api.Logger
+	logger   logger.Logger
 	config   Config
 	isClosed bool
 	mu       sync.Mutex
@@ -82,7 +82,7 @@ func NewClient(
 	tenantID string,
 	conn *websocket.Conn,
 	hub HubInterface,
-	logger api.Logger,
+	logger logger.Logger,
 	config Config,
 	opts ...ClientOption,
 ) *Client {
@@ -119,8 +119,8 @@ func (c *Client) Send(message []byte) bool {
 		return true
 	default:
 		c.logger.Warn(context.Background(), "Client send buffer full",
-			api.String("client_id", c.ID),
-			api.String("user_id", c.UserID),
+			logger.String("client_id", c.ID),
+			logger.String("user_id", c.UserID),
 		)
 		return false
 	}

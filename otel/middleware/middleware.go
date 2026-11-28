@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bignyap/go-utilities/otel/api"
+	"github.com/bignyap/go-utilities/otel"
 	"github.com/gin-gonic/gin"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 	"go.opentelemetry.io/otel/attribute"
@@ -14,18 +14,18 @@ import (
 )
 
 // OtelMiddleware returns a Gin middleware that automatically instruments HTTP requests
-func OtelMiddleware(serviceName string, provider api.Provider) gin.HandlerFunc {
+func OtelMiddleware(serviceName string, provider otel.Provider) gin.HandlerFunc {
 	// Use the otelgin middleware for automatic instrumentation
 	return otelgin.Middleware(serviceName)
 }
 
 // OtelMiddlewareWithConfig returns a Gin middleware with custom configuration
-func OtelMiddlewareWithConfig(serviceName string, provider api.Provider, opts ...otelgin.Option) gin.HandlerFunc {
+func OtelMiddlewareWithConfig(serviceName string, provider otel.Provider, opts ...otelgin.Option) gin.HandlerFunc {
 	return otelgin.Middleware(serviceName, opts...)
 }
 
 // CustomSpanMiddleware creates a custom span for each request with additional attributes
-func CustomSpanMiddleware(provider api.Provider) gin.HandlerFunc {
+func CustomSpanMiddleware(provider otel.Provider) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if provider == nil {
 			c.Next()
@@ -36,12 +36,12 @@ func CustomSpanMiddleware(provider api.Provider) gin.HandlerFunc {
 		ctx, span := tracer.Start(c.Request.Context(), fmt.Sprintf("%s %s", c.Request.Method, c.FullPath()),
 			trace.WithSpanKind(trace.SpanKindServer),
 			trace.WithAttributes(
-				attribute.String(api.HTTPMethodKey, c.Request.Method),
-				attribute.String(api.HTTPRouteKey, c.FullPath()),
-				attribute.String(api.HTTPTargetKey, c.Request.URL.Path),
-				attribute.String(api.HTTPHostKey, c.Request.Host),
-				attribute.String(api.HTTPSchemeKey, c.Request.URL.Scheme),
-				attribute.String(api.HTTPUserAgentKey, c.Request.UserAgent()),
+				attribute.String(otel.HTTPMethodKey, c.Request.Method),
+				attribute.String(otel.HTTPRouteKey, c.FullPath()),
+				attribute.String(otel.HTTPTargetKey, c.Request.URL.Path),
+				attribute.String(otel.HTTPHostKey, c.Request.Host),
+				attribute.String(otel.HTTPSchemeKey, c.Request.URL.Scheme),
+				attribute.String(otel.HTTPUserAgentKey, c.Request.UserAgent()),
 			),
 		)
 		defer span.End()
@@ -53,7 +53,7 @@ func CustomSpanMiddleware(provider api.Provider) gin.HandlerFunc {
 		c.Next()
 
 		// Add response status code
-		span.SetAttributes(attribute.Int(api.HTTPStatusCodeKey, c.Writer.Status()))
+		span.SetAttributes(attribute.Int(otel.HTTPStatusCodeKey, c.Writer.Status()))
 
 		// Record errors if any
 		if len(c.Errors) > 0 {
@@ -66,7 +66,7 @@ func CustomSpanMiddleware(provider api.Provider) gin.HandlerFunc {
 }
 
 // MetricsMiddleware records HTTP metrics for each request
-func MetricsMiddleware(provider api.Provider) gin.HandlerFunc {
+func MetricsMiddleware(provider otel.Provider) gin.HandlerFunc {
 	if provider == nil {
 		return func(c *gin.Context) {
 			c.Next()

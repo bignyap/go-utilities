@@ -40,19 +40,16 @@ type TimeOrDate struct {
 // UnmarshalJSON handles JSON unmarshaling (for JSON requests)
 func (t *TimeOrDate) UnmarshalJSON(b []byte) error {
 	s := strings.Trim(string(b), `"`)
-	fmt.Println("Inside UnmarshalJSON:", s)
 	return t.parse(s)
 }
 
 // UnmarshalText handles text unmarshaling (for other scenarios)
 func (t *TimeOrDate) UnmarshalText(text []byte) error {
 	s := strings.TrimSpace(string(text))
-	fmt.Println("Inside UnmarshalText:", s)
 	return t.parse(s)
 }
 
 func (t *TimeOrDate) parse(s string) error {
-	fmt.Println("Inside parse:", s)
 	if s == "" || s == "null" {
 		return nil
 	}

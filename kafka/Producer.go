@@ -1,11 +1,11 @@
 package kafka
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/IBM/sarama"
-	"github.com/bignyap/go-utilities/server"
 )
 
 // ++++++++++++++++++    BASE PRODUCER   +++++++++++++++++++++
@@ -64,8 +64,6 @@ func BaseProducerConfig(userOpts *BaseProducerOptions) *sarama.Config {
 
 	config := sarama.NewConfig()
 	config.Version = sarama.V1_1_0_0
-	config.Net.TLS.Enable = true
-	config.Net.SASL.Enable = true
 
 	config.Producer.RequiredAcks = sarama.WaitForAll
 	config.Producer.Return.Successes = true
@@ -106,7 +104,7 @@ type AWSProducer struct {
 
 func NewAWSProducer(cfg *AWSConfig, opts *BaseProducerOptions) (*AWSProducer, error) {
 	if cfg == nil {
-		return nil, server.NewError(server.ErrorInternal, "aws config is required", nil)
+		return nil, errors.New("aws config is required")
 	}
 
 	acfg := NewAWSProducerConfig(cfg.Username, cfg.Password, opts)
@@ -114,7 +112,7 @@ func NewAWSProducer(cfg *AWSConfig, opts *BaseProducerOptions) (*AWSProducer, er
 	brokers := getBrokerAddresses(cfg.BrokerSasl)
 	prod, err := sarama.NewSyncProducer(brokers, acfg)
 	if err != nil {
-		return nil, server.NewError(server.ErrorInternal, "failed to create aws producer", err)
+		return nil, fmt.Errorf("failed to create aws producer: %w", err)
 	}
 
 	return &AWSProducer{
@@ -128,6 +126,8 @@ func NewAWSProducer(cfg *AWSConfig, opts *BaseProducerOptions) (*AWSProducer, er
 
 func NewAWSProducerConfig(username string, password string, opts *BaseProducerOptions) *sarama.Config {
 	config := BaseProducerConfig(opts)
+	config.Net.TLS.Enable = true
+	config.Net.SASL.Enable = true
 	config.Net.SASL.User = username
 	config.Net.SASL.Password = password
 	return config
@@ -142,11 +142,7 @@ type LocalProducer struct {
 
 func NewLocalProducer(config *LocalConfig, opts *BaseProducerOptions) (*LocalProducer, error) {
 	if config == nil {
-		return nil, server.NewError(
-			server.ErrorInternal,
-			"local config is required",
-			nil,
-		)
+		return nil, errors.New("local config is required")
 	}
 
 	localConfig := BaseProducerConfig(opts)
@@ -154,11 +150,7 @@ func NewLocalProducer(config *LocalConfig, opts *BaseProducerOptions) (*LocalPro
 
 	producer, err := sarama.NewSyncProducer(brokers, localConfig)
 	if err != nil {
-		return nil, server.NewError(
-			server.ErrorInternal,
-			"failed to create local producer",
-			err,
-		)
+		return nil, fmt.Errorf("failed to create local producer: %w", err)
 	}
 
 	return &LocalProducer{

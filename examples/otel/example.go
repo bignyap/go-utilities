@@ -5,21 +5,19 @@ import (
 	"log"
 	"time"
 
-	"github.com/bignyap/go-utilities/otel/api"
-	"github.com/bignyap/go-utilities/otel/config"
-	"github.com/bignyap/go-utilities/otel/factory"
+	"github.com/bignyap/go-utilities/otel"
 	"github.com/bignyap/go-utilities/otel/middleware"
 	"github.com/gin-gonic/gin"
 )
 
 func main() {
 	// Create OpenTelemetry provider with console output for development
-	cfg := config.DevelopmentConfig()
+	cfg := otel.DevelopmentConfig()
 	cfg.Resource.ServiceName = "otel-example"
 	cfg.Resource.ServiceVersion = "1.0.0"
 	cfg.Resource.ServiceEnvironment = "development"
 
-	provider, err := factory.NewProvider(cfg)
+	provider, err := otel.NewProvider(cfg)
 	if err != nil {
 		log.Fatalf("Failed to create OpenTelemetry provider: %v", err)
 	}
@@ -47,17 +45,17 @@ func main() {
 		name := c.Param("name")
 
 		// Add attributes to span
-		api.SetSpanAttributes(ctx,
-			api.StringAttr("user.name", name),
-			api.StringAttr("greeting.type", "hello"),
+		otel.SetSpanAttributes(ctx,
+			otel.StringAttr("user.name", name),
+			otel.StringAttr("greeting.type", "hello"),
 		)
 
 		// Simulate some work
 		time.Sleep(50 * time.Millisecond)
 
 		// Add event to span
-		api.AddSpanEvent(ctx, "Greeting generated",
-			api.StringAttr("message", "Hello, "+name),
+		otel.AddSpanEvent(ctx, "Greeting generated",
+			otel.StringAttr("message", "Hello, "+name),
 		)
 
 		c.JSON(200, gin.H{
@@ -87,7 +85,7 @@ func main() {
 		// Simulate an error
 		err := simulateError(ctx, provider)
 		if err != nil {
-			api.RecordError(ctx, err)
+			otel.RecordError(ctx, err)
 			c.JSON(500, gin.H{
 				"error": err.Error(),
 			})
@@ -110,7 +108,7 @@ func main() {
 	}
 }
 
-func simulateError(ctx context.Context, provider api.Provider) error {
+func simulateError(ctx context.Context, provider otel.Provider) error {
 	tracer := provider.Tracer("otel-example")
 	ctx, span := tracer.Start(ctx, "simulate-error")
 	defer span.End()

@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/bignyap/go-utilities/logger/adapters/mock"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/bignyap/go-utilities/server"
 
 	"github.com/gin-gonic/gin"
@@ -17,7 +17,7 @@ func TestResponseWriter_Success(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 
-	rw := server.NewResponseWriter(&mock.Mock{})
+	rw := server.NewResponseWriter(&logger.Mock{})
 
 	r.GET("/success", func(c *gin.Context) {
 		rw.Success(c, gin.H{"status": "ok"})
@@ -35,7 +35,7 @@ func TestResponseWriter_InternalServerError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 
-	rw := server.NewResponseWriter(&mock.Mock{})
+	rw := server.NewResponseWriter(&logger.Mock{})
 
 	r.GET("/fail", func(c *gin.Context) {
 		rw.InternalServerError(c, errors.New("simulated failure"))

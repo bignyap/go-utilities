@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
-	"github.com/gojek/heimdall"
+	"github.com/bignyap/go-utilities/logger"
+	"github.com/gojek/heimdall/v7"
 	"github.com/gojek/heimdall/v7/httpclient"
 	"github.com/gojek/heimdall/v7/hystrix"
 	"golang.org/x/crypto/pkcs12"
@@ -246,7 +246,7 @@ func propagateTraceID(req *http.Request) {
 	if req == nil || req.Context() == nil {
 		return
 	}
-	if traceID := api.GetTraceIDFromContext(req.Context()); traceID != "" {
+	if traceID := logger.GetTraceIDFromContext(req.Context()); traceID != "" {
 		req.Header.Set("X-Trace-ID", traceID)
 	}
 }

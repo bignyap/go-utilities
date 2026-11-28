@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
 
 type Middleware struct {
-	logger api.Logger
+	logger logger.Logger
 	config *Config
 }
 
-func NewMiddleware(logger api.Logger, config *Config) *Middleware {
+func NewMiddleware(logger logger.Logger, config *Config) *Middleware {
 	return &Middleware{logger: logger, config: config}
 }
 
@@ -82,7 +82,7 @@ func (m *Middleware) Logger() gin.HandlerFunc {
 		}
 
 		// Store trace_id in Go's context.Context for logger to extract
-		ctx := context.WithValue(c.Request.Context(), api.TraceIDKey, traceID)
+		ctx := context.WithValue(c.Request.Context(), logger.TraceIDKey, traceID)
 		c.Request = c.Request.WithContext(ctx)
 
 		// Redact sensitive query parameters
@@ -113,12 +113,6 @@ func (m *Middleware) Logger() gin.HandlerFunc {
 			AddField("status", status).
 			AddField("latency_ms", float64(latency.Microseconds())/1000.0).
 			AddField("response_size", c.Writer.Size())
-
-		if len(c.Errors) > 0 {
-			for _, e := range c.Errors {
-				reqLogger.Error(ctx, "Handler error", e.Err)
-			}
-		}
 
 		switch {
 		case status >= 500:
@@ -220,40 +214,23 @@ func (m *Middleware) ErrorHandler() gin.HandlerFunc {
 }
 
 func (m *Middleware) Apply(router *gin.Engine) {
-
-	fmt.Println("**************************************")
-	fmt.Println("Registering Middlewares:")
-
 	if m.config.Environment != "prod" {
-		fmt.Println("\tPrettyLog")
 		router.Use(m.PrettyLog())
 	}
-	fmt.Println("\tLogger")
 	router.Use(m.Logger())
-
-	fmt.Println("\tCORS")
 	router.Use(m.CORS())
-
-	fmt.Println("\tMaxBodySize")
 	router.Use(m.MaxBodySize(m.config.MaxRequestSize))
-
-	fmt.Println("\tRecovery")
 	router.Use(m.Recovery())
-
-	fmt.Println("\tErrorHandler")
 	router.Use(m.ErrorHandler())
 
 	if m.config.Environment == "dev" || m.config.EnableProfiling {
-		fmt.Println("\tProfiling")
 		router.Use(m.Profiling())
 	}
-
-	fmt.Println("**************************************")
 }
 
-func getLoggerFromContext(c *gin.Context) api.Logger {
-	if logger, exists := c.Get("logger"); exists {
-		if l, ok := logger.(api.Logger); ok {
+func getLoggerFromContext(c *gin.Context) logger.Logger {
+	if logVal, exists := c.Get("logger"); exists {
+		if l, ok := logVal.(logger.Logger); ok {
 			return l
 		}
 	}

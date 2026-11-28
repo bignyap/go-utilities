@@ -7,7 +7,6 @@ type Config struct {
 	EnableTelemetry bool // Enable OpenTelemetry tracing for pubsub operations
 	Redis           *RedisConfig
 	Kafka           *KafkaConfig
-	RabbitMQ        *RabbitMQConfig
 }
 
 type RedisConfig struct {
@@ -22,9 +21,4 @@ type KafkaConfig struct {
 	Username string
 	Password string
 	UseTLS   bool
-}
-
-type RabbitMQConfig struct {
-	URL       string
-	QueueName string
 }

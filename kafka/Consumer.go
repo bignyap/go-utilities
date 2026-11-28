@@ -2,10 +2,11 @@ package kafka
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/IBM/sarama"
-	"github.com/bignyap/go-utilities/server"
 )
 
 // ++++++++++++++++++    BASE CONSUMER   +++++++++++++++++++++
@@ -22,7 +23,9 @@ type BaseConsumer struct {
 }
 
 func (bc *BaseConsumer) Start(ctx context.Context, topic string, handler HandlerFunc) error {
-	cgh := &consumerGroupHandler{handler: handler}
+	cgh := NewConsumerGroupHandler(ctx, func(_ context.Context, msg *sarama.ConsumerMessage) error {
+		return handler(msg)
+	})
 	for {
 		if err := bc.consumerGroup.Consume(ctx, []string{topic}, cgh); err != nil {
 			return err
@@ -53,8 +56,6 @@ type BaseConsumerOptions struct {
 func BaseConsumerConfig(opts *BaseConsumerOptions) *sarama.Config {
 	config := sarama.NewConfig()
 	config.Version = sarama.V1_1_0_0
-	config.Net.TLS.Enable = true
-	config.Net.SASL.Enable = true
 	config.Consumer.Return.Errors = true
 
 	defaults := BaseConsumerOptions{
@@ -122,6 +123,8 @@ type AWSConsumer struct {
 
 func NewAWSConsumerConfig(username, password string, opts *BaseConsumerOptions) *sarama.Config {
 	config := BaseConsumerConfig(opts)
+	config.Net.TLS.Enable = true
+	config.Net.SASL.Enable = true
 	config.Net.SASL.User = username
 	config.Net.SASL.Password = password
 	return config
@@ -129,7 +132,7 @@ func NewAWSConsumerConfig(username, password string, opts *BaseConsumerOptions) 
 
 func NewAWSConsumer(cfg *AWSConfig, opts *BaseConsumerOptions) (*AWSConsumer, error) {
 	if cfg == nil {
-		return nil, server.NewError(server.ErrorInternal, "aws config is required", nil)
+		return nil, errors.New("aws config is required")
 	}
 	groupID := cfg.GroupID
 	if groupID == "" {
@@ -140,7 +143,7 @@ func NewAWSConsumer(cfg *AWSConfig, opts *BaseConsumerOptions) (*AWSConsumer, er
 
 	grp, err := sarama.NewConsumerGroup(brokers, groupID, config)
 	if err != nil {
-		return nil, server.NewError(server.ErrorInternal, "failed to create aws consumer", err)
+		return nil, fmt.Errorf("failed to create aws consumer: %w", err)
 	}
 
 	return &AWSConsumer{
@@ -160,7 +163,7 @@ type LocalConsumer struct {
 
 func NewLocalConsumer(cfg *LocalConfig, opts *BaseConsumerOptions) (*LocalConsumer, error) {
 	if cfg == nil {
-		return nil, server.NewError(server.ErrorInternal, "local config is required", nil)
+		return nil, errors.New("local config is required")
 	}
 	groupID := cfg.GroupID
 	if groupID == "" {
@@ -171,7 +174,7 @@ func NewLocalConsumer(cfg *LocalConfig, opts *BaseConsumerOptions) (*LocalConsum
 
 	consumerGroup, err := sarama.NewConsumerGroup(brokers, groupID, config)
 	if err != nil {
-		return nil, server.NewError(server.ErrorInternal, "failed to create local consumer", err)
+		return nil, fmt.Errorf("failed to create local consumer: %w", err)
 	}
 
 	return &LocalConsumer{

@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 )
 
 // SendToUser sends a message to all connections of a specific user
@@ -21,12 +21,12 @@ func (h *Hub) SendToUser(userID string, message []byte) int {
 			}
 		}
 		h.logger.Debug(ctx, "Message sent to user",
-			api.String("user_id", userID),
-			api.Int("client_count", count),
+			logger.String("user_id", userID),
+			logger.Int("client_count", count),
 		)
 	} else {
 		h.logger.Debug(ctx, "No clients found for user",
-			api.String("user_id", userID),
+			logger.String("user_id", userID),
 		)
 	}
 	return count
@@ -255,6 +255,6 @@ func (h *Hub) DisconnectUser(userID string) {
 	}
 
 	h.logger.Info(context.Background(), "Disconnected all clients for user",
-		api.String("user_id", userID),
+		logger.String("user_id", userID),
 	)
 }

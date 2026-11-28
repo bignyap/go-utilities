@@ -4,18 +4,17 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/bignyap/go-utilities/logger/api"
-	"github.com/bignyap/go-utilities/logger/factory"
+	"github.com/bignyap/go-utilities/logger"
 )
 
 func main() {
 
 	fmt.Println("Welcome to debugging")
 
-	logger := factory.GetGlobalLogger()
+	log := logger.GetGlobalLogger()
 
-	logger.Info(context.Background(), "Calling some function",
-		api.Field{
+	log.Info(context.Background(), "Calling some function",
+		logger.Field{
 			Key:   "function",
 			Value: "SomeFunction",
 		},

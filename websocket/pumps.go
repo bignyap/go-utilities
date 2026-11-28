@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/gorilla/websocket"
 )
 
@@ -34,8 +34,8 @@ func (c *Client) ReadPump() {
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				c.logger.Error(ctx, "WebSocket read error", err,
-					api.String("client_id", c.ID),
-					api.String("user_id", c.UserID),
+					logger.String("client_id", c.ID),
+					logger.String("user_id", c.UserID),
 				)
 			}
 			break

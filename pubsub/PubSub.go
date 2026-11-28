@@ -22,16 +22,18 @@ func NewPubSub(cfg Config) (PubSubClient, error) {
 			return nil, errors.New("missing Kafka config")
 		}
 		return NewKafkaPubSub(cfg)
-	// case "rabbitmq":
-	// 	if cfg.RabbitMQ == nil {
-	// 		return nil, errors.New("missing RabbitMQ config")
-	// 	}
-	// 	return NewRabbitMQPubSub(cfg)
 	case "none":
 		return &noopPubSub{}, nil
 	default:
 		return nil, fmt.Errorf("unsupported pubsub type: %s", cfg.Type)
 	}
+}
+
+func prefixKey(namespace, key string) string {
+	if namespace == "" {
+		return key
+	}
+	return fmt.Sprintf("%s:%s", namespace, key)
 }
 
 type PubSubClient interface {

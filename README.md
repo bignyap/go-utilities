@@ -1,70 +1,60 @@
 # Go Utilities
 
-A modular collection of reusable Go components to simplify backend development. It includes robust tools for structured logging, resilient HTTP clients, Kafka integration, database utilities, and server setup—engineered for scalability and maintainability.
+A modular collection of reusable Go components to simplify backend development. It includes structured logging, resilient HTTP clients, Kafka & Redis Pub/Sub/Streams, PostgreSQL connection/tenant/outbox utilities, HTTP/gRPC server setup, OpenTelemetry, JWT verification, KMS envelope encryption, object storage, and WebSockets.
 
 ---
 
-## 🚀 Features
+## Packages
 
-### 1. **Logger**
-- Structured logging with pluggable backends (e.g., `zerolog`).
-- Context-aware logging with trace IDs and component tagging.
-- Mockable for unit testing.
-- 📘 [Logger Documentation](logger/README.md)
-
-### 2. **HTTP Client**
-- Built-in circuit breaker and retry mechanism via `heimdall`.
-- Supports GET, POST, PUT, and DELETE requests.
-- Configurable timeouts, retries, and backoff strategies.
-- 📘 [HTTPClient Documentation](httpclient/README.md)
-
-### 3. **Kafka**
-- Easy setup for Kafka producers and consumers.
-- Compatible with local and AWS MSK environments.
-- Configurable compression, batching, retries, and message encoding.
-- 📘 [Kafka Documentation](kafka/README.md)
-
-### 4. **Database**
-- Connection pooling and transaction support.
-- SQL query pagination helpers.
-- Common error handling utilities.
-- 📘 [Database Documentation](database/README.md)
-
-### 5. **Server**
-- Modular HTTP server setup with customizable middleware.
-- Graceful shutdown support.
-- Built-in middleware for CORS, panic recovery, and request size limits.
-- 📘 [Server Documentation](server/README.md)
-
-### 6. **OpenTelemetry**
-- Distributed tracing and metrics collection.
-- Support for console, OTLP, and Elastic APM exporters.
-- Automatic HTTP instrumentation via Gin middleware.
-- Context propagation for distributed systems.
-- 📘 [OpenTelemetry Documentation](otel/README.md)
+| Package | Description | Example |
+| :--- | :--- | :--- |
+| `converter` | Type conversions for strings, `sql.Null*`, `pgtype.*`, and `TimeOrDate` | [examples/converter](examples/converter/main.go) |
+| `counter` | Buffered in-memory counter worker with periodic/threshold Redis flushes | [examples/counter](examples/counter/main.go) |
+| `crypto` | Envelope encryption (`AES-256-GCM`) with pluggable KMS (`local`, `vault`) | [examples/crypto](examples/crypto/main.go) |
+| `database` | PostgreSQL (`pgxpool`), MySQL, SQLite connections, `WithTx`, tenant RLS, pagination, PG error helpers | [examples/database](examples/database/main.go) |
+| `formvalidator` | HTTP form parsing and typed field validation using `converter` | [examples/formvalidator](examples/formvalidator/main.go) |
+| `httpclient` | Resilient HTTP client with `heimdall/v7` retries, Hystrix circuit breaker, mTLS, and trace propagation | [examples/httpclient](examples/httpclient/main.go) |
+| `jwt` | Keycloak/OIDC JWKS verification with caching, kid refresh, and issuer allowlisting | [examples/jwt](examples/jwt/main.go) |
+| `kafka` | Sarama Kafka producer, consumer group, and config builders (Local & AWS MSK) | [examples/kafka](examples/kafka/main.go) |
+| `logger` | Context-first structured logging (`zerolog` + `Mock` + `DefaultLogger`) | [examples/logger](examples/logger/main.go) |
+| `memcache` | In-memory TTL cache wrapper built on `go-cache` | [examples/memcache](examples/memcache/main.go) |
+| `otel` | OpenTelemetry tracing & metrics (`console`, `otlp`, `elastic-apm`), plus `otel/middleware` & `otel/grpc` | [examples/otel](examples/otel/example.go) |
+| `outbox` | Transactional outbox writer and `LISTEN`/`NOTIFY` relay with DLQ support | [examples/outbox](examples/outbox/main.go) |
+| `pubsub` | Unified Pub/Sub and Stream publisher/consumer over Redis, Kafka, or noop | [examples/pubsub](examples/pubsub/main.go) |
+| `redis` | Single-node & cluster `redis.UniversalClient` factory with `redisotel` tracing/metrics | [examples/redis](examples/redis/main.go) |
+| `server` | Gin HTTP server & gRPC server lifecycle, middleware (trace ID, CORS, recovery, redaction), and error mapping | [examples/server](examples/server/main.go) |
+| `storage` | Object storage service (`minio`, `s3`) with upload, download, range, copy, delete, and presigned URLs | [examples/storage](examples/storage/main.go) |
+| `websocket` | Thread-safe WebSocket hub, client read/write pumps, rooms/groups, and origin checks | [examples/websocket](examples/websocket/main.go) |
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
-```
+```text
 go-utilities/
-├── database/     # DB connection pooling, transactions, pagination
-├── httpclient/   # HTTP client with circuit breaker & retries
-├── kafka/        # Kafka producer and consumer implementations
-├── logger/       # Structured logging utilities
-├── otel/         # OpenTelemetry tracing and metrics
-├── server/       # HTTP server setup and middleware
-├── go.mod        # Module dependencies
-├── LICENSE       # License information
-└── README.md     # Project documentation
+├── converter/       # String, sql.Null*, pgtype, and time converters
+├── counter/         # Buffered Redis counter worker
+├── crypto/          # Envelope encryption & KMS providers (local, vault)
+├── database/        # DB connections, transactions, tenant RLS, PG error helpers
+├── examples/        # Runnable examples for every package
+├── formvalidator/   # HTTP form parsing & validation
+├── httpclient/      # HTTP client with retries, circuit breaker, mTLS, tracing
+├── jwt/             # OIDC/Keycloak JWT & JWKS verification
+├── kafka/           # Sarama producer, consumer group, and config helpers
+├── logger/          # Context-aware structured logging (zerolog, mock, noop)
+├── memcache/        # In-memory TTL cache
+├── otel/            # OpenTelemetry provider, config, Gin middleware, gRPC interceptors
+├── outbox/          # Transactional outbox writer & LISTEN/NOTIFY relay
+├── pubsub/          # Unified Pub/Sub & Streams over Redis / Kafka
+├── redis/           # Redis single-node & cluster client factory
+├── server/          # HTTP (Gin) & gRPC server, middleware, structured errors
+├── storage/         # Object storage (MinIO & AWS S3)
+└── websocket/       # WebSocket hub, client pumps, and broadcasting
 ```
 
 ---
 
-## 📦 Installation
-
-Add the module to your project using:
+## Installation
 
 ```bash
 go get github.com/bignyap/go-utilities
@@ -72,108 +62,125 @@ go get github.com/bignyap/go-utilities
 
 ---
 
-## 🛠️ Usage Examples
+## Quick Usage Examples
 
 ### Logger
 
 ```go
+package main
+
 import (
-    "github.com/bignyap/go-utilities/logger/factory"
-    "github.com/bignyap/go-utilities/logger/config"
+	"context"
+
+	"github.com/bignyap/go-utilities/logger"
 )
 
 func main() {
-    logger := factory.GetGlobalLogger()
-    logger.Info("Application started")
-}
-```
-
-### HTTP Client
-
-```go
-import (
-    "github.com/bignyap/go-utilities/httpclient"
-)
-
-func main() {
-    client := httpclient.NewHystixClient("https://api.example.com", httpclient.DefaultConfig(), nil)
-    var response map[string]interface{}
-    err := client.Get("/endpoint", nil, &response)
-    if err != nil {
-        panic(err)
-    }
-}
-```
-
-### Kafka Producer
-
-```go
-import (
-    "github.com/bignyap/go-utilities/kafka"
-)
-
-func main() {
-    config := &kafka.LocalConfig{
-        BrokerSasl: "localhost:9092",
-        Topic:      "example-topic",
-    }
-    producer, _ := kafka.NewLocalProducer(config, nil)
-    defer producer.Close()
-
-    producer.SendMessage(map[string]string{"key": "value"})
+	log := logger.GetGlobalLogger()
+	log.Info(context.Background(), "Application started", logger.String("env", "dev"))
 }
 ```
 
 ### Database
 
 ```go
+package main
+
 import (
-    "log"
-    "github.com/bignyap/go-utilities/database"
+	"context"
+	"log"
+
+	"github.com/bignyap/go-utilities/database"
+	"github.com/jackc/pgx/v5"
 )
 
 func main() {
-    connStr := database.NewConnectionString(
-        "localhost", "5432", "user", "password", "dbname", nil,
-    )
+	cs := &database.ConnectionString{
+		Host: "localhost", Port: "5432", User: "user", Password: "password", Database: "dbname",
+		Options: map[string]string{"sslmode": "disable"},
+	}
 
-    db, err := database.NewDatabase(&database.DatabaseConfig{
-        Name:             "main-db",            // Optional: useful for logging or multi-DB setups
-        Driver:           "postgres",           // Supports: "postgres", "mysql", "sqlite"
-        ConnectionString: connStr,
-        // ConnectionPoolConfig: nil,           // Optional: uses default pool settings
-    })
-    if err != nil {
-        log.Fatalf("failed to create database: %v", err)
-    }
+	conn, err := database.NewConnection(database.PostgresDriver, cs, database.DefaultPoolConfig())
+	if err != nil {
+		log.Fatalf("failed to create connection: %v", err)
+	}
+	if err := conn.Connect(); err != nil {
+		log.Fatalf("failed to connect: %v", err)
+	}
+	defer conn.Close()
 
-    if err := db.Connection.Connect(); err != nil {
-        log.Fatalf("failed to connect: %v", err)
-    }
-    defer db.Connection.Close()
+	_ = database.WithTx(context.Background(), conn.GetPgxPool(), func(tx pgx.Tx) error {
+		return nil
+	})
+}
+```
 
-    log.Println("Database connection established")
+### HTTP Client
+
+```go
+package main
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/bignyap/go-utilities/httpclient"
+)
+
+func main() {
+	client := httpclient.NewHystixClient("https://api.example.com", httpclient.DefaultConfig(), nil)
+	var response map[string]interface{}
+	if err := client.DoRequestWithContext(context.Background(), http.MethodGet, "/endpoint", nil, nil, &response, nil); err != nil {
+		panic(err)
+	}
+}
+```
+
+### PubSub & Streams
+
+```go
+package main
+
+import (
+	"context"
+
+	"github.com/bignyap/go-utilities/pubsub"
+)
+
+func main() {
+	client, err := pubsub.NewPubSub(pubsub.Config{
+		Type:    "redis",
+		Enabled: true,
+		Redis:   &pubsub.RedisConfig{URL: "localhost:6379"},
+	})
+	if err != nil {
+		panic(err)
+	}
+	defer client.Close()
+
+	_, _ = client.PublishStream(context.Background(), "events", map[string]interface{}{"event": "created"})
+}
+```
+
+### Server (HTTP & gRPC)
+
+```go
+package main
+
+import (
+	"github.com/bignyap/go-utilities/logger"
+	"github.com/bignyap/go-utilities/server"
+)
+
+func main() {
+	cfg := server.DefaultConfig(server.ServerHTTP)
+	srv := server.NewHTTPServer(cfg, server.WithLogger(logger.GetGlobalLogger()))
+	_ = srv.Start()
 }
 ```
 
 ---
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License.
-
----
-
-## 🤝 Contributing
-
-We welcome contributions! To contribute:
-
-1. Fork the repository.
-2. Create a feature or fix branch.
-3. Submit a pull request with a detailed description.
-
----
-
-## 📬 Contact
-
-For questions or support, please reach out to the repository owner or open an issue.

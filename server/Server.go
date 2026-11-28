@@ -6,8 +6,9 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/gin-gonic/gin"
 )
 
@@ -16,7 +17,7 @@ type HTTPServer struct {
 	config     *Config
 	router     *gin.Engine
 	httpServer *http.Server
-	logger     api.Logger
+	logger     logger.Logger
 	middleware *Middleware
 	respWriter *ResponseWriter
 	handlers   []Handler
@@ -25,7 +26,7 @@ type HTTPServer struct {
 
 type HTTPServerOption func(*HTTPServer)
 
-func WithLogger(logger api.Logger) HTTPServerOption {
+func WithLogger(logger logger.Logger) HTTPServerOption {
 	return func(s *HTTPServer) {
 		s.logger = logger
 	}
@@ -95,12 +96,7 @@ func NewHTTPServer(cfg *Config, opts ...HTTPServerOption) *HTTPServer {
 }
 
 func (s *HTTPServer) ensureDefaults() {
-	if s.logger == nil {
-		s.logger = api.GetLoggerFromContext(context.Background())
-		if s.logger == nil {
-			s.logger = &api.DefaultLogger{}
-		}
-	}
+	s.logger = resolveLogger(s.logger)
 	if s.middleware == nil {
 		s.middleware = NewMiddleware(s.logger, s.config)
 	}
@@ -123,9 +119,9 @@ func (s *HTTPServer) Start() error {
 	}
 
 	s.logger.WithFields(
-		api.String("port", s.config.Port),
-		api.String("env", s.config.Environment),
-		api.String("version", s.config.Version),
+		logger.String("port", s.config.Port),
+		logger.String("env", s.config.Environment),
+		logger.String("version", s.config.Version),
 	).Info(ctx, "Starting server")
 
 	go func() {
@@ -134,20 +130,30 @@ func (s *HTTPServer) Start() error {
 		}
 	}()
 
-	return s.waitForShutdown()
+	return waitForShutdownSignal(s.config.ShutdownTimeout, s.logger, "Shutdown signal received", s.Shutdown)
 }
 
-func (s *HTTPServer) waitForShutdown() error {
+func resolveLogger(l logger.Logger) logger.Logger {
+	if l != nil {
+		return l
+	}
+	if l := logger.GetLoggerFromContext(context.Background()); l != nil {
+		return l
+	}
+	return &logger.DefaultLogger{}
+}
+
+func waitForShutdownSignal(timeout time.Duration, logger logger.Logger, logMsg string, shutdown func(context.Context) error) error {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
 
 	ctx := context.Background()
-	s.logger.Info(ctx, "Shutdown signal received")
+	logger.Info(ctx, logMsg)
 
-	shutdownCtx, cancel := context.WithTimeout(ctx, s.config.ShutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return s.Shutdown(shutdownCtx)
+	return shutdown(shutdownCtx)
 }
 
 func (s *HTTPServer) Shutdown(ctx context.Context) error {
@@ -174,6 +180,6 @@ func (s *HTTPServer) GetResponseWriter() *ResponseWriter {
 	return s.respWriter
 }
 
-func (s *HTTPServer) GetLogger() api.Logger {
+func (s *HTTPServer) GetLogger() logger.Logger {
 	return s.logger
 }

@@ -6,19 +6,18 @@ import (
 	"fmt"
 	"log"
 	"sync"
-	"time"
 
-	"github.com/redis/go-redis/extra/redisotel/v9"
-	"github.com/redis/go-redis/v9"
+	"github.com/bignyap/go-utilities/redis"
+	goredis "github.com/redis/go-redis/v9"
 )
 
 type RedisPubSub struct {
-	rdb            redis.UniversalClient
+	rdb            goredis.UniversalClient
 	namespace      string
 	streamPub      StreamPublisher
 	streamConsumer StreamConsumer
 	mu             sync.Mutex
-	subs           []*redis.PubSub
+	subs           []*goredis.PubSub
 }
 
 func NewRedisPubSub(cfg Config) (PubSubClient, error) {
@@ -26,25 +25,13 @@ func NewRedisPubSub(cfg Config) (PubSubClient, error) {
 		return &noopPubSub{}, nil
 	}
 
-	rdb := redis.NewClient(&redis.Options{
-		Addr:     cfg.Redis.URL,
-		Password: cfg.Redis.Password,
+	rdb, err := redis.New(context.Background(), redis.Config{
+		Addr:            cfg.Redis.URL,
+		Password:        cfg.Redis.Password,
+		EnableTelemetry: cfg.EnableTelemetry,
 	})
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := rdb.Ping(ctx).Err(); err != nil {
-		return nil, fmt.Errorf("redis ping failed: %w", err)
-	}
-
-	// Add OpenTelemetry instrumentation if enabled
-	if cfg.EnableTelemetry {
-		if err := redisotel.InstrumentTracing(rdb); err != nil {
-			return nil, fmt.Errorf("failed to instrument redis tracing: %w", err)
-		}
-		if err := redisotel.InstrumentMetrics(rdb); err != nil {
-			return nil, fmt.Errorf("failed to instrument redis metrics: %w", err)
-		}
+	if err != nil {
+		return nil, err
 	}
 
 	return &RedisPubSub{
@@ -52,15 +39,8 @@ func NewRedisPubSub(cfg Config) (PubSubClient, error) {
 		namespace:      cfg.Namespace,
 		streamPub:      NewRedisStreamPublisher(rdb, cfg.Namespace),
 		streamConsumer: NewRedisStreamConsumer(rdb, cfg.Namespace),
-		subs:           make([]*redis.PubSub, 0),
+		subs:           make([]*goredis.PubSub, 0),
 	}, nil
-}
-
-func (r *RedisPubSub) prefixed(channel string) string {
-	if r.namespace == "" {
-		return channel
-	}
-	return fmt.Sprintf("%s:%s", r.namespace, channel)
 }
 
 func (r *RedisPubSub) Publish(ctx context.Context, channel string, message interface{}) error {
@@ -68,11 +48,11 @@ func (r *RedisPubSub) Publish(ctx context.Context, channel string, message inter
 	if err != nil {
 		return fmt.Errorf("failed to encode message: %w", err)
 	}
-	return r.rdb.Publish(ctx, r.prefixed(channel), bytes).Err()
+	return r.rdb.Publish(ctx, prefixKey(r.namespace, channel), bytes).Err()
 }
 
 func (r *RedisPubSub) Subscribe(ctx context.Context, channel string, handler MessageHandler) error {
-	sub := r.rdb.Subscribe(ctx, r.prefixed(channel))
+	sub := r.rdb.Subscribe(ctx, prefixKey(r.namespace, channel))
 	ch := sub.Channel()
 
 	r.mu.Lock()
@@ -117,7 +97,7 @@ func (r *RedisPubSub) PublishStreamMap(ctx context.Context, stream string, value
 }
 
 // Redis returns the underlying Redis UniversalClient.
-func (r *RedisPubSub) Redis() redis.UniversalClient {
+func (r *RedisPubSub) Redis() goredis.UniversalClient {
 	return r.rdb
 }
 

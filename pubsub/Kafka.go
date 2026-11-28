@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"time"
 
 	"github.com/IBM/sarama"
+	"github.com/bignyap/go-utilities/kafka"
 )
 
 // kafkaStreamPublisher wraps a sarama.SyncProducer to implement StreamPublisher.
@@ -31,20 +31,13 @@ func NewKafkaStreamPublisherFromConfig(cfg KafkaConfig, namespace string) (Strea
 		return nil, errors.New("missing or empty Kafka brokers in config")
 	}
 
-	saramaConfig := newSaramaProducerConfig(cfg)
+	saramaConfig := kafka.NewSaramaConfig(cfg.Username, cfg.Password, cfg.UseTLS)
 	producer, err := sarama.NewSyncProducer(cfg.Brokers, saramaConfig)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create kafka sync producer: %w", err)
 	}
 
 	return NewKafkaStreamPublisher(producer, namespace), nil
-}
-
-func (p *kafkaStreamPublisher) prefixed(topic string) string {
-	if p.namespace == "" {
-		return topic
-	}
-	return fmt.Sprintf("%s:%s", p.namespace, topic)
 }
 
 func (p *kafkaStreamPublisher) PublishStream(ctx context.Context, stream string, message interface{}, opts ...StreamOption) (string, error) {
@@ -70,7 +63,7 @@ func (p *kafkaStreamPublisher) PublishStream(ctx context.Context, stream string,
 	}
 
 	options := applyStreamOptions(opts)
-	topic := p.prefixed(stream)
+	topic := prefixKey(p.namespace, stream)
 
 	msg := &sarama.ProducerMessage{
 		Topic: topic,
@@ -96,30 +89,6 @@ func (p *kafkaStreamPublisher) PublishStreamMap(ctx context.Context, stream stri
 	return p.PublishStream(ctx, stream, values, opts...)
 }
 
-func newSaramaProducerConfig(cfg KafkaConfig) *sarama.Config {
-	config := sarama.NewConfig()
-	config.Producer.RequiredAcks = sarama.WaitForAll
-	config.Producer.Return.Successes = true
-	config.Producer.Return.Errors = true
-	config.Producer.Retry.Max = 5
-	config.Producer.Retry.Backoff = 200 * time.Millisecond
-	config.Consumer.Return.Errors = true
-
-	// Handle SASL / Auth
-	if cfg.Username != "" && cfg.Password != "" {
-		config.Net.SASL.Enable = true
-		config.Net.SASL.User = cfg.Username
-		config.Net.SASL.Password = cfg.Password
-	}
-
-	// Handle TLS
-	if cfg.UseTLS {
-		config.Net.TLS.Enable = true
-	}
-
-	return config
-}
-
 // KafkaPubSub implements PubSubClient using Apache Kafka.
 type KafkaPubSub struct {
 	producer      sarama.SyncProducer
@@ -137,7 +106,7 @@ func NewKafkaPubSub(cfg Config) (PubSubClient, error) {
 		return nil, errors.New("missing or empty Kafka brokers in config")
 	}
 
-	saramaConfig := newSaramaProducerConfig(*cfg.Kafka)
+	saramaConfig := kafka.NewSaramaConfig(cfg.Kafka.Username, cfg.Kafka.Password, cfg.Kafka.UseTLS)
 
 	producer, err := sarama.NewSyncProducer(cfg.Kafka.Brokers, saramaConfig)
 	if err != nil {
@@ -162,13 +131,6 @@ func NewKafkaPubSub(cfg Config) (PubSubClient, error) {
 	}, nil
 }
 
-func (k *KafkaPubSub) prefixed(channel string) string {
-	if k.namespace == "" {
-		return channel
-	}
-	return fmt.Sprintf("%s:%s", k.namespace, channel)
-}
-
 func (k *KafkaPubSub) Publish(ctx context.Context, channel string, message interface{}) error {
 	_, err := k.streamPub.PublishStream(ctx, channel, message)
 	return err
@@ -179,11 +141,10 @@ func (k *KafkaPubSub) Subscribe(ctx context.Context, channel string, handler Mes
 		return errors.New("cannot subscribe: kafka consumer group is not configured (GroupID is empty)")
 	}
 
-	topic := k.prefixed(channel)
-	cgh := &kafkaConsumerGroupHandler{
-		ctx:     ctx,
-		handler: handler,
-	}
+	topic := prefixKey(k.namespace, channel)
+	cgh := kafka.NewConsumerGroupHandler(ctx, func(c context.Context, msg *sarama.ConsumerMessage) error {
+		return handler(c, msg.Value)
+	})
 
 	go func() {
 		for {
@@ -238,24 +199,6 @@ func (k *KafkaPubSub) Close() error {
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("errors closing kafka pubsub: %v", errs)
-	}
-	return nil
-}
-
-type kafkaConsumerGroupHandler struct {
-	ctx     context.Context
-	handler MessageHandler
-}
-
-func (h *kafkaConsumerGroupHandler) Setup(_ sarama.ConsumerGroupSession) error   { return nil }
-func (h *kafkaConsumerGroupHandler) Cleanup(_ sarama.ConsumerGroupSession) error { return nil }
-func (h *kafkaConsumerGroupHandler) ConsumeClaim(sess sarama.ConsumerGroupSession, claim sarama.ConsumerGroupClaim) error {
-	for msg := range claim.Messages() {
-		err := h.handler(h.ctx, msg.Value)
-		if err != nil {
-			log.Printf("kafka message handler error on topic %s: %v", msg.Topic, err)
-		}
-		sess.MarkMessage(msg, "")
 	}
 	return nil
 }

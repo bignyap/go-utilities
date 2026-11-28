@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 )
 
 // HubInterface defines the interface for a WebSocket hub
@@ -30,11 +30,11 @@ type Hub struct {
 	// Mutex for direct access operations
 	mu sync.RWMutex
 
-	logger api.Logger
+	logger logger.Logger
 }
 
 // NewHub creates a new WebSocket hub
-func NewHub(logger api.Logger) *Hub {
+func NewHub(logger logger.Logger) *Hub {
 	return &Hub{
 		clients:    make(map[string]map[string]*Client),
 		groups:     make(map[string]map[string]map[string]*Client),
@@ -77,9 +77,9 @@ func (h *Hub) registerClient(client *Client) {
 	h.clients[client.UserID][client.ID] = client
 
 	h.logger.Info(ctx, "Client registered",
-		api.String("client_id", client.ID),
-		api.String("user_id", client.UserID),
-		api.String("tenant_id", client.TenantID),
+		logger.String("client_id", client.ID),
+		logger.String("user_id", client.UserID),
+		logger.String("tenant_id", client.TenantID),
 	)
 }
 
@@ -113,8 +113,8 @@ func (h *Hub) unregisterClient(client *Client) {
 	}
 
 	h.logger.Info(ctx, "Client unregistered",
-		api.String("client_id", client.ID),
-		api.String("user_id", client.UserID),
+		logger.String("client_id", client.ID),
+		logger.String("user_id", client.UserID),
 	)
 }
 
@@ -133,9 +133,9 @@ func (h *Hub) JoinGroup(groupID string, client *Client) {
 	h.groups[groupID][client.UserID][client.ID] = client
 
 	h.logger.Debug(ctx, "Client joined group",
-		api.String("client_id", client.ID),
-		api.String("user_id", client.UserID),
-		api.String("group_id", groupID),
+		logger.String("client_id", client.ID),
+		logger.String("user_id", client.UserID),
+		logger.String("group_id", groupID),
 	)
 }
 
@@ -158,8 +158,8 @@ func (h *Hub) LeaveGroup(groupID string, client *Client) {
 	}
 
 	h.logger.Debug(ctx, "Client left group",
-		api.String("client_id", client.ID),
-		api.String("user_id", client.UserID),
-		api.String("group_id", groupID),
+		logger.String("client_id", client.ID),
+		logger.String("user_id", client.UserID),
+		logger.String("group_id", groupID),
 	)
 }

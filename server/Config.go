@@ -4,17 +4,22 @@ import (
 	"context"
 	"time"
 
-	"github.com/bignyap/go-utilities/logger/api"
+	"github.com/bignyap/go-utilities/logger"
 	"github.com/gin-gonic/gin"
 )
 
-// Server defines the HTTP server contract
+// Server defines the common server lifecycle contract.
 type Server interface {
 	Start() error
-	Router() *gin.Engine
 	Shutdown(ctx context.Context) error
+	GetLogger() logger.Logger
+}
+
+// HTTPServerInterface extends Server with HTTP-specific accessors.
+type HTTPServerInterface interface {
+	Server
+	Router() *gin.Engine
 	GetResponseWriter() *ResponseWriter
-	GetLogger() api.Logger
 }
 
 type ServerType string

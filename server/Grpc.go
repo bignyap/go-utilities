@@ -3,53 +3,75 @@ package server
 import (
 	"context"
 	"net"
-	"os"
-	"os/signal"
-	"syscall"
 
-	"github.com/bignyap/go-utilities/logger/api"
-	"github.com/gin-gonic/gin"
+	"github.com/bignyap/go-utilities/logger"
 	"google.golang.org/grpc"
 )
 
 type GRPCServer struct {
-	config     *Config
-	grpcServer *grpc.Server
-	logger     api.Logger
-	handlers   []Handler
-	shutdownFn []func()
+	config      *Config
+	grpcServer  *grpc.Server
+	grpcOptions []grpc.ServerOption
+	logger      logger.Logger
+	handlers    []Handler
+	shutdownFn  []func()
 }
 
-func NewGRPCServer(cfg *Config, opts ...HTTPServerOption) *GRPCServer {
+type GRPCServerOption func(*GRPCServer)
+
+func WithGRPCLogger(logger logger.Logger) GRPCServerOption {
+	return func(s *GRPCServer) {
+		s.logger = logger
+	}
+}
+
+func WithGRPCHandler(handler Handler) GRPCServerOption {
+	return func(s *GRPCServer) {
+		s.handlers = append(s.handlers, handler)
+	}
+}
+
+func WithGRPCShutdownFunc(fn func()) GRPCServerOption {
+	return func(s *GRPCServer) {
+		s.shutdownFn = append(s.shutdownFn, fn)
+	}
+}
+
+func WithGRPCServerOptions(opts ...grpc.ServerOption) GRPCServerOption {
+	return func(s *GRPCServer) {
+		s.grpcOptions = append(s.grpcOptions, opts...)
+	}
+}
+
+func NewGRPCServer(cfg *Config, opts ...GRPCServerOption) *GRPCServer {
+	if cfg == nil {
+		cfg = DefaultConfig(ServerGRPC)
+	}
+
 	s := &GRPCServer{
 		config:     cfg,
-		grpcServer: grpc.NewServer(),
+		handlers:   []Handler{},
 		shutdownFn: []func(){},
 	}
 
 	for _, opt := range opts {
-		// Optional: adapt or define new GRPC options
-		opt(&HTTPServer{
-			logger:     s.logger,
-			handlers:   s.handlers,
-			shutdownFn: s.shutdownFn,
-		})
+		opt(s)
 	}
 
-	if s.logger == nil {
-		s.logger = api.GetLoggerFromContext(context.Background())
-		if s.logger == nil {
-			s.logger = &api.DefaultLogger{}
-		}
-	}
+	s.logger = resolveLogger(s.logger)
+	s.grpcServer = grpc.NewServer(s.grpcOptions...)
 
 	return s
+}
+
+func (s *GRPCServer) Server() *grpc.Server {
+	return s.grpcServer
 }
 
 func (s *GRPCServer) Start() error {
 	ctx := context.Background()
 	for _, h := range s.handlers {
-		if err := h.Setup(nil); err != nil {
+		if err := h.Setup(s); err != nil {
 			s.logger.Error(ctx, "gRPC handler setup failed", err)
 			return err
 		}
@@ -62,9 +84,9 @@ func (s *GRPCServer) Start() error {
 	}
 
 	s.logger.WithFields(
-		api.String("port", s.config.Port),
-		api.String("env", s.config.Environment),
-		api.String("version", s.config.Version),
+		logger.String("port", s.config.Port),
+		logger.String("env", s.config.Environment),
+		logger.String("version", s.config.Version),
 	).Info(ctx, "Starting gRPC server")
 
 	go func() {
@@ -73,20 +95,7 @@ func (s *GRPCServer) Start() error {
 		}
 	}()
 
-	return s.waitForShutdown()
-}
-
-func (s *GRPCServer) waitForShutdown() error {
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-
-	ctx := context.Background()
-	s.logger.Info(ctx, "Shutdown signal received for gRPC")
-
-	shutdownCtx, cancel := context.WithTimeout(ctx, s.config.ShutdownTimeout)
-	defer cancel()
-	return s.Shutdown(shutdownCtx)
+	return waitForShutdownSignal(s.config.ShutdownTimeout, s.logger, "Shutdown signal received for gRPC", s.Shutdown)
 }
 
 func (s *GRPCServer) Shutdown(ctx context.Context) error {
@@ -103,16 +112,6 @@ func (s *GRPCServer) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-func (s *GRPCServer) GetLogger() api.Logger {
+func (s *GRPCServer) GetLogger() logger.Logger {
 	return s.logger
-}
-
-// gRPC has no response writer, so so panic
-func (s *GRPCServer) GetResponseWriter() *ResponseWriter {
-	panic("GetResponseWriter() not supported in GRPCServer")
-}
-
-// gRPC has no router, so panic
-func (s *GRPCServer) Router() *gin.Engine {
-	panic("Router() not supported in GRPCServer")
 }

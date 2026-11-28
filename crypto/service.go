@@ -9,8 +9,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-
-	"github.com/bignyap/go-utilities/crypto/api"
 )
 
 const (
@@ -22,11 +20,11 @@ const (
 
 // Service implements envelope encryption using a KMS provider
 type Service struct {
-	kmsProvider api.KMSProvider
+	kmsProvider KMSProvider
 }
 
 // NewService creates a new encryption service with the given KMS provider
-func NewService(kmsProvider api.KMSProvider) *Service {
+func NewService(kmsProvider KMSProvider) *Service {
 	return &Service{
 		kmsProvider: kmsProvider,
 	}
@@ -36,7 +34,7 @@ func NewService(kmsProvider api.KMSProvider) *Service {
 // 1. Generates a new DEK (Data Encryption Key) from the KMS
 // 2. Encrypts the plaintext with the DEK using AES-256-GCM
 // 3. Returns the ciphertext along with the wrapped DEK
-func (s *Service) EncryptMessage(ctx context.Context, plaintext []byte, associatedData string) (*api.EncryptedData, error) {
+func (s *Service) EncryptMessage(ctx context.Context, plaintext []byte, associatedData string) (*EncryptedData, error) {
 	// Generate a new DEK for this message
 	dek, wrappedDEK, err := s.kmsProvider.GenerateDEK(ctx)
 	if err != nil {
@@ -65,7 +63,7 @@ func (s *Service) EncryptMessage(ctx context.Context, plaintext []byte, associat
 	ciphertext := gcm.Seal(nil, nonce, plaintext, aad)
 
 	// Build metadata
-	metadata := api.EncryptionMetadata{
+	metadata := EncryptionMetadata{
 		Algorithm:  AlgorithmAES256GCM,
 		KeyVersion: 1, // Could be extracted from wrapped DEK in production
 		Nonce:      base64.StdEncoding.EncodeToString(nonce),
@@ -77,7 +75,7 @@ func (s *Service) EncryptMessage(ctx context.Context, plaintext []byte, associat
 		return nil, fmt.Errorf("failed to marshal metadata: %w", err)
 	}
 
-	return &api.EncryptedData{
+	return &EncryptedData{
 		Ciphertext: ciphertext,
 		WrappedDEK: wrappedDEK,
 		KeyID:      s.kmsProvider.GetKeyID(),
@@ -89,7 +87,7 @@ func (s *Service) EncryptMessage(ctx context.Context, plaintext []byte, associat
 }
 
 // DecryptMessage decrypts an encrypted message
-func (s *Service) DecryptMessage(ctx context.Context, data *api.EncryptedData, associatedData string) ([]byte, error) {
+func (s *Service) DecryptMessage(ctx context.Context, data *EncryptedData, associatedData string) ([]byte, error) {
 	// Unwrap the DEK using KMS
 	dek, err := s.kmsProvider.UnwrapDEK(ctx, data.WrappedDEK)
 	if err != nil {
@@ -102,7 +100,7 @@ func (s *Service) DecryptMessage(ctx context.Context, data *api.EncryptedData, a
 		return nil, fmt.Errorf("missing encryption metadata")
 	}
 
-	var metadata api.EncryptionMetadata
+	var metadata EncryptionMetadata
 	if err := json.Unmarshal([]byte(metadataStr), &metadata); err != nil {
 		return nil, fmt.Errorf("failed to parse metadata: %w", err)
 	}
@@ -143,6 +141,6 @@ func (s *Service) Close() error {
 	return s.kmsProvider.Close()
 }
 
-// Ensure Service implements api.EncryptionService
-var _ api.EncryptionService = (*Service)(nil)
+// Ensure Service implements EncryptionService
+var _ EncryptionService = (*Service)(nil)
 

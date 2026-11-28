@@ -1,10 +1,6 @@
 package kafka
 
-import (
-	"fmt"
-
-	"github.com/bignyap/go-utilities/server"
-)
+import "fmt"
 
 func NewProducer(cfg *BrokerConfig, opts *BaseProducerOptions) (Producer, error) {
 	switch cfg.Provider {
@@ -13,11 +9,7 @@ func NewProducer(cfg *BrokerConfig, opts *BaseProducerOptions) (Producer, error)
 	case "aws":
 		return NewAWSProducer(cfg.Config.(*AWSConfig), opts)
 	default:
-		return nil, server.NewError(
-			server.ErrorInternal,
-			fmt.Sprintf("unsupported broker provider: %s", cfg.Provider),
-			nil,
-		)
+		return nil, fmt.Errorf("unsupported broker provider: %s", cfg.Provider)
 	}
 }
 
@@ -28,10 +20,6 @@ func NewConsumer(cfg *BrokerConfig, opts *BaseConsumerOptions) (Consumer, error)
 	case "aws":
 		return NewAWSConsumer(cfg.Config.(*AWSConfig), opts)
 	default:
-		return nil, server.NewError(
-			server.ErrorInternal,
-			fmt.Sprintf("unsupported broker provider: %s", cfg.Provider),
-			nil,
-		)
+		return nil, fmt.Errorf("unsupported broker provider: %s", cfg.Provider)
 	}
 }

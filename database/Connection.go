@@ -72,34 +72,6 @@ type Connection struct {
 	PgxPool          *pgxpool.Pool
 }
 
-func NewConnectionString(
-	host, port, user, password, database string,
-	options map[string]string,
-) *ConnectionString {
-	return &ConnectionString{
-		Host:     host,
-		Port:     port,
-		User:     user,
-		Password: password,
-		Database: database,
-		Options:  options,
-	}
-}
-
-func NewConnectionPoolConfig(
-	maxOpenConns int,
-	maxIdleConns int,
-	connMaxIdleTime time.Duration,
-	connMaxLifetime time.Duration,
-) *ConnectionPoolConfig {
-	return &ConnectionPoolConfig{
-		MaxOpenConns:    maxOpenConns,
-		MaxIdleConns:    maxIdleConns,
-		ConnMaxIdleTime: connMaxIdleTime,
-		ConnMaxLifetime: connMaxLifetime,
-	}
-}
-
 func NewConnection(driver Driver, cs *ConnectionString, pool *ConnectionPoolConfig) (*Connection, error) {
 	if cs == nil {
 		return nil, errors.New("connection string cannot be nil")

@@ -93,13 +93,6 @@ func NewRedisStreamPublisher(rdb redis.UniversalClient, namespace string) Stream
 	}
 }
 
-func (p *redisStreamPublisher) prefixed(stream string) string {
-	if p.namespace == "" {
-		return stream
-	}
-	return fmt.Sprintf("%s:%s", p.namespace, stream)
-}
-
 func (p *redisStreamPublisher) PublishStream(ctx context.Context, stream string, message interface{}, opts ...StreamOption) (string, error) {
 	if message == nil {
 		return "", errors.New("stream message cannot be nil")
@@ -178,7 +171,7 @@ func (p *redisStreamPublisher) PublishStreamMap(ctx context.Context, stream stri
 	}
 
 	args := &redis.XAddArgs{
-		Stream: p.prefixed(stream),
+		Stream: prefixKey(p.namespace, stream),
 		ID:     options.ID,
 		Values: sanitizedValues,
 	}
@@ -293,13 +286,6 @@ func NewRedisStreamConsumer(rdb redis.UniversalClient, namespace string) StreamC
 	}
 }
 
-func (c *redisStreamConsumer) prefixed(stream string) string {
-	if c.namespace == "" {
-		return stream
-	}
-	return fmt.Sprintf("%s:%s", c.namespace, stream)
-}
-
 func (c *redisStreamConsumer) ConsumeStream(ctx context.Context, stream, group, consumer string, handler StreamMessageHandler, opts ...ConsumerOption) error {
 	options := ConsumerOptions{
 		BatchSize:   10,
@@ -313,7 +299,7 @@ func (c *redisStreamConsumer) ConsumeStream(ctx context.Context, stream, group, 
 		}
 	}
 
-	prefixedStream := c.prefixed(stream)
+	prefixedStream := prefixKey(c.namespace, stream)
 
 	// Ensure group exists
 	if err := c.rdb.XGroupCreateMkStream(ctx, prefixedStream, group, options.StartFromID).Err(); err != nil {

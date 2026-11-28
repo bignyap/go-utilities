@@ -111,7 +111,7 @@ func WithCustomTxOptions(opts pgx.TxOptions) TenantTxOption {
 //  4. tx.Commit() / tx.Rollback()
 //
 // The session variable is strictly scoped to the transaction, ensuring clean return to pool.
-func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn func(tx pgx.Tx) error, opts ...TenantTxOption) (err error) {
+func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn func(tx pgx.Tx) error, opts ...TenantTxOption) error {
 	if pool == nil {
 		return errors.New("pgxpool cannot be nil")
 	}
@@ -127,40 +127,17 @@ func WithTenantTx(ctx context.Context, pool *pgxpool.Pool, tenantID string, fn f
 		opt(&options)
 	}
 
-	tx, err := pool.BeginTx(ctx, options.TxOptions)
-	if err != nil {
-		return fmt.Errorf("failed to begin tenant transaction: %w", err)
-	}
-
-	defer func() {
-		if p := recover(); p != nil {
-			_ = tx.Rollback(ctx)
-			panic(p) // re-throw panic after rollback
-		} else if err != nil {
-			_ = tx.Rollback(ctx)
+	_, err := execInTx(ctx, pool, options.TxOptions, func(tx pgx.Tx) error {
+		// set_config(name, value, is_local) with is_local=true guarantees the setting
+		// only lasts for the current transaction and is cleared on commit/rollback.
+		if _, err := tx.Exec(ctx, "SELECT set_config($1, $2, true)", options.SettingName, tenantID); err != nil {
+			return fmt.Errorf("failed to set tenant context (%s=%s): %w", options.SettingName, tenantID, err)
 		}
-	}()
-
-	// set_config(name, value, is_local) with is_local=true guarantees the setting
-	// only lasts for the current transaction and is cleared on commit/rollback.
-	setQuery := "SELECT set_config($1, $2, true)"
-	if _, err = tx.Exec(ctx, setQuery, options.SettingName, tenantID); err != nil {
-		return fmt.Errorf("failed to set tenant context (%s=%s): %w", options.SettingName, tenantID, err)
-	}
-
-	// Inject tx and tenantID into context for downstream consumers
-	ctxWithTx := ContextWithTx(ContextWithTenantID(ctx, tenantID), tx)
-	_ = ctxWithTx // Available if needed by caller
-
-	if err = fn(tx); err != nil {
-		return err
-	}
-
-	if err = tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit tenant transaction: %w", err)
-	}
-
-	return nil
+		return nil
+	}, func(tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, fn(tx)
+	})
+	return err
 }
 
 // WithTenantReadOnlyTx executes fn within a read-only tenant transaction.
@@ -179,42 +156,20 @@ func WithTenantReadOnlyTx(ctx context.Context, pool *pgxpool.Pool, tenantID stri
 
 // WithBypassRLS executes fn inside a transaction with the bypass flag enabled.
 // This is strictly intended for internal background workers (e.g. async notification dispatchers, cron jobs).
-func WithBypassRLS(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) (err error) {
+func WithBypassRLS(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
 	if pool == nil {
 		return errors.New("pgxpool cannot be nil")
 	}
 
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to begin bypass transaction: %w", err)
-	}
-
-	defer func() {
-		if p := recover(); p != nil {
-			_ = tx.Rollback(ctx)
-			panic(p)
-		} else if err != nil {
-			_ = tx.Rollback(ctx)
+	_, err := execInTx(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config($1, 'true', true)", DefaultBypassRLSSetting); err != nil {
+			return fmt.Errorf("failed to set bypass context: %w", err)
 		}
-	}()
-
-	setQuery := "SELECT set_config($1, 'true', true)"
-	if _, err = tx.Exec(ctx, setQuery, DefaultBypassRLSSetting); err != nil {
-		return fmt.Errorf("failed to set bypass context: %w", err)
-	}
-
-	ctxWithTx := ContextWithTx(ctx, tx)
-	_ = ctxWithTx
-
-	if err = fn(tx); err != nil {
-		return err
-	}
-
-	if err = tx.Commit(ctx); err != nil {
-		return fmt.Errorf("failed to commit bypass transaction: %w", err)
-	}
-
-	return nil
+		return nil
+	}, func(tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, fn(tx)
+	})
+	return err
 }
 
 // ConfigureTenantPool configures BeforeAcquire and AfterRelease hooks on a pgxpool.Config.

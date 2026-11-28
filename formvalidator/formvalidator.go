@@ -5,129 +5,102 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/bignyap/go-utilities/converter"
 )
 
 func ParseFormData(r *http.Request) error {
-	err := r.ParseForm()
-	if err != nil {
-		return fmt.Errorf("error parsing form data: %s", err)
+	if err := r.ParseForm(); err != nil {
+		return fmt.Errorf("error parsing form data: %w", err)
 	}
 	return nil
 }
 
-func FormValidator(r *http.Request, fields []string, formField FormField) (map[string]interface{}, error) {
-
-	parsed := make(map[string]interface{})
-
+func ParseFromForm[T any](r *http.Request, fields []string, conv converter.Converter[T]) (map[string]T, error) {
+	result := make(map[string]T, len(fields))
 	for _, field := range fields {
-		value, err := formField.Validator(r.FormValue(field))
+		val, err := conv.Convert(r.FormValue(field))
 		if err != nil {
 			return nil, err
-			// fmt.Errorf("%s must be a valid value", field)
 		}
-
-		parsed[field] = value
+		result[field] = val
 	}
-
-	return parsed, nil
-}
-
-func ParseFromForm[T any](r *http.Request, fields []string, converter FormField) (map[string]T, error) {
-	parsed, err := FormValidator(r, fields, converter)
-	if err != nil {
-		return nil, err
-	}
-
-	result := make(map[string]T)
-	for k, v := range parsed {
-		result[k] = v.(T)
-	}
-
 	return result, nil
 }
 
 func ParseStringFromForm(r *http.Request, fields []string) (map[string]string, error) {
-
-	parsed := make(map[string]string)
-
+	parsed := make(map[string]string, len(fields))
 	for _, field := range fields {
-		if r.FormValue(field) == "" {
+		val := r.FormValue(field)
+		if val == "" {
 			return nil, fmt.Errorf("%s parameter needs to be a valid string", field)
 		}
-		parsed[field] = r.FormValue(field)
+		parsed[field] = val
 	}
-
 	return parsed, nil
 }
 
 func ParseIntFromForm(r *http.Request, fields []string) (map[string]int, error) {
-	return ParseFromForm[int](r, fields, IntFormField{})
+	return ParseFromForm(r, fields, converter.IntConverter{})
 }
 
 func ParseFloatFromForm(r *http.Request, fields []string) (map[string]float64, error) {
-	return ParseFromForm[float64](r, fields, FloatFormField{})
+	return ParseFromForm(r, fields, converter.FloatConverter{})
 }
 
 func ParseBoolFromForm(r *http.Request, fields []string) (map[string]bool, error) {
-	return ParseFromForm[bool](r, fields, BoolFormField{})
+	return ParseFromForm(r, fields, converter.BoolConverter{})
 }
 
 func ParseDateFormForm(r *http.Request, fields []string) (map[string]time.Time, error) {
-	return ParseFromForm[time.Time](r, fields, DateFormField{})
+	return ParseFromForm(r, fields, converter.DateConverter{})
 }
 
 func ParseUnixTimeFromForm(r *http.Request, fields []string) (map[string]int, error) {
-	return ParseFromForm[int](r, fields, UnixTimeFormField{})
+	return ParseFromForm(r, fields, converter.UnixTimeConverter{})
 }
 
 func ParseNullInt32FromForm(r *http.Request, fields []string) (map[string]sql.NullInt32, error) {
-	return ParseFromForm[sql.NullInt32](r, fields, NullInt32FormField{})
+	return ParseFromForm(r, fields, converter.NullInt32Converter{})
 }
 
 func ParseNullInt64FromForm(r *http.Request, fields []string) (map[string]sql.NullInt64, error) {
-	return ParseFromForm[sql.NullInt64](r, fields, NullInt64FormField{})
+	return ParseFromForm(r, fields, converter.NullInt64Converter{})
 }
 
 func ParseNullFloat64FromForm(r *http.Request, fields []string) (map[string]sql.NullFloat64, error) {
-	return ParseFromForm[sql.NullFloat64](r, fields, NullFloat64FormField{})
+	return ParseFromForm(r, fields, converter.NullFloat64Converter{})
 }
 
 func ParseNullBoolFromForm(r *http.Request, fields []string) (map[string]sql.NullBool, error) {
-	return ParseFromForm[sql.NullBool](r, fields, NullBoolFormField{})
+	return ParseFromForm(r, fields, converter.NullBoolConverter{})
 }
 
 func ParseNullStringFromForm(r *http.Request, fields []string) (map[string]sql.NullString, error) {
-	return ParseFromForm[sql.NullString](r, fields, NullStringFormField{})
+	return ParseFromForm(r, fields, converter.NullStringConverter{})
 }
 
 func ParseNullTimeFromForm(r *http.Request, fields []string) (map[string]sql.NullTime, error) {
-	return ParseFromForm[sql.NullTime](r, fields, NullTimeFormField{})
+	return ParseFromForm(r, fields, converter.NullTimeConverter{})
 }
 
 func ParseNullUnixTimeFromForm(r *http.Request, fields []string) (map[string]sql.NullInt64, error) {
-	return ParseFromForm[sql.NullInt64](r, fields, NullUnixTimeFormField{})
+	return ParseFromForm(r, fields, converter.NullUnixTime64Converter{})
 }
 
 func ParseNullUnixTime32FromForm(r *http.Request, fields []string) (map[string]sql.NullInt32, error) {
-	parsed, err := ParseFromForm[sql.NullInt64](r, fields, NullUnixTimeFormField{})
+	parsed, err := ParseFromForm(r, fields, converter.NullUnixTime64Converter{})
 	if err != nil {
 		return nil, err
 	}
 
-	result := make(map[string]sql.NullInt32)
+	result := make(map[string]sql.NullInt32, len(parsed))
 	for k, v := range parsed {
 		if !v.Valid {
-			result[k] = sql.NullInt32{
-				Int32: 0,
-				Valid: false,
-			}
+			result[k] = sql.NullInt32{Valid: false}
 		} else {
-			result[k] = sql.NullInt32{
-				Int32: int32(v.Int64),
-				Valid: true,
-			}
+			result[k] = sql.NullInt32{Int32: int32(v.Int64), Valid: true}
 		}
 	}
-
 	return result, nil
 }
