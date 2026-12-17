@@ -2,6 +2,9 @@ package redis
 
 import (
 	"context"
+	"crypto/tls"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/extra/redisotel/v9"
@@ -10,6 +13,7 @@ import (
 
 type Config struct {
 	UseCluster      bool     `json:"use_cluster" env:"REDIS_USE_CLUSTER"`
+	UseTLS          bool     `json:"use_tls" env:"REDIS_USE_TLS"`
 	Addrs           []string `json:"addrs" env:"REDIS_ADDRS"` // For cluster
 	Addr            string   `json:"addr" env:"REDIS_ADDR"`   // For single-node
 	Password        string   `json:"password" env:"REDIS_PASSWORD"`
@@ -31,8 +35,21 @@ func DefaultConfig() Config {
 func (c *Config) applyDefaults() {
 	defaults := DefaultConfig()
 
+	if !c.UseTLS && (os.Getenv("REDIS_USE_TLS") == "true" || strings.HasPrefix(c.Addr, "rediss://")) {
+		c.UseTLS = true
+	}
+	if !c.UseCluster && os.Getenv("REDIS_USE_CLUSTER") == "true" {
+		c.UseCluster = true
+	}
+
+	c.Addr = strings.TrimPrefix(strings.TrimPrefix(c.Addr, "rediss://"), "redis://")
+
 	if c.UseCluster && len(c.Addrs) == 0 {
-		c.Addrs = defaults.Addrs
+		if c.Addr != "" {
+			c.Addrs = strings.Split(c.Addr, ",")
+		} else {
+			c.Addrs = defaults.Addrs
+		}
 	}
 	if !c.UseCluster && c.Addr == "" {
 		c.Addr = defaults.Addr
@@ -45,19 +62,26 @@ func (c *Config) applyDefaults() {
 func New(ctx context.Context, cfg Config) (redis.UniversalClient, error) {
 	cfg.applyDefaults()
 
+	var tlsCfg *tls.Config
+	if cfg.UseTLS {
+		tlsCfg = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+
 	var client redis.UniversalClient
 	if cfg.UseCluster {
 		client = redis.NewClusterClient(&redis.ClusterOptions{
-			Addrs:    cfg.Addrs,
-			Password: cfg.Password,
-			PoolSize: cfg.PoolSize,
+			Addrs:     cfg.Addrs,
+			Password:  cfg.Password,
+			PoolSize:  cfg.PoolSize,
+			TLSConfig: tlsCfg,
 		})
 	} else {
 		client = redis.NewClient(&redis.Options{
-			Addr:     cfg.Addr,
-			Password: cfg.Password,
-			DB:       cfg.DB,
-			PoolSize: cfg.PoolSize,
+			Addr:      cfg.Addr,
+			Password:  cfg.Password,
+			DB:        cfg.DB,
+			PoolSize:  cfg.PoolSize,
+			TLSConfig: tlsCfg,
 		})
 	}
 

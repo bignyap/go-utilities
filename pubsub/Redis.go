@@ -28,6 +28,8 @@ func NewRedisPubSub(cfg Config) (PubSubClient, error) {
 	rdb, err := redis.New(context.Background(), redis.Config{
 		Addr:            cfg.Redis.URL,
 		Password:        cfg.Redis.Password,
+		UseTLS:          cfg.Redis.UseTLS,
+		UseCluster:      cfg.Redis.UseCluster,
 		EnableTelemetry: cfg.EnableTelemetry,
 	})
 	if err != nil {

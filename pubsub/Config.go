@@ -10,8 +10,10 @@ type Config struct {
 }
 
 type RedisConfig struct {
-	URL      string
-	Password string
+	URL        string
+	Password   string
+	UseTLS     bool
+	UseCluster bool
 }
 
 type KafkaConfig struct {
