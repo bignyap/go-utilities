@@ -24,8 +24,34 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...
 
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🔄 Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 🔑 Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 📦 Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+
+      - name: 🧪 Run unit tests with race detector
+        run: go test -race ./...
+
+      - name: 🛡️ Run gosec SAST
+        uses: securego/gosec@master
+        with:
+          args: -severity medium ./...
+
   release:
-    needs: govulncheck
+    needs: [govulncheck, security]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
