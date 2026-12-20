@@ -305,7 +305,7 @@ func findInternalAuthURL(issuerPath string) string {
 
 	// 2. Fall back to KEYCLOAK_BASE_URL or KEYCLOAK_URL
 	if realm != "" && cfg.internalKeycloakBase != "" {
-		if joined, err := url.JoinPath(cfg.internalKeycloakBase, "realms", realm); err == nil {
+		if joined, err := url.JoinPath(cfg.internalKeycloakBase, "realms", url.PathEscape(realm)); err == nil {
 			return joined
 		}
 	}

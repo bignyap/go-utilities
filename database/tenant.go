@@ -15,7 +15,7 @@ import (
 const DefaultTenantSetting = "kgb.tenant_id"
 
 // DefaultBypassRLSSetting is the session variable used by internal background workers to bypass tenant RLS
-const DefaultBypassRLSSetting = "kgb.bypass_rls"
+const DefaultBypassRLSSetting = "kgb.bypass_rls" // #nosec G101 -- PostgreSQL session variable name, not a credential
 
 // DBTX is the standard interface satisfied by *pgxpool.Pool, *pgxpool.Conn, and pgx.Tx.
 // It is fully compatible with sqlc-generated code using pgx/v5.

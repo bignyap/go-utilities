@@ -77,7 +77,7 @@ func (s *GRPCServer) Start() error {
 		}
 	}
 
-	lis, err := net.Listen("tcp", ":"+s.config.Port)
+	lis, err := net.Listen("tcp", ":"+s.config.Port) // #nosec G102 -- container gRPC server binds all interfaces
 	if err != nil {
 		s.logger.Error(ctx, "Failed to listen", err)
 		return err

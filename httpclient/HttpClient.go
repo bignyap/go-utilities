@@ -409,7 +409,7 @@ func (c *circuitClient) DownloadToFile(method, path string, queryParams map[stri
 	}
 	outputPath := filepath.Join(outputDir, filename)
 
-	outFile, err := os.Create(outputPath)
+	outFile, err := os.Create(outputPath) // #nosec G304 -- caller-controlled destination path
 	if err != nil {
 		return nil, fmt.Errorf("create file: %w", err)
 	}
@@ -434,12 +434,12 @@ func (c *circuitClient) DownloadToFile(method, path string, queryParams map[stri
 // ============================================================================
 
 func createCustomTransport(cfg TLSClientConfig) (*http.Transport, error) {
-	tlsConfig := &tls.Config{InsecureSkipVerify: cfg.SkipTLSVerify, Renegotiation: tls.RenegotiateOnceAsClient}
+	tlsConfig := &tls.Config{InsecureSkipVerify: cfg.SkipTLSVerify, Renegotiation: tls.RenegotiateOnceAsClient} // #nosec G402 -- opt-in via caller TLSClientConfig
 
 	if len(cfg.CACertPaths) > 0 {
 		certPool := x509.NewCertPool()
 		for _, path := range cfg.CACertPaths {
-			data, err := os.ReadFile(path)
+			data, err := os.ReadFile(path) // #nosec G304 -- caller-configured CA certificate path
 			if err != nil {
 				return nil, fmt.Errorf("read CA cert: %w", err)
 			}

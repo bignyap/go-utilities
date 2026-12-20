@@ -110,7 +110,7 @@ func DefaultCryptoConfig() CryptoConfig {
 func DefaultVaultConfig() VaultConfig {
 	return VaultConfig{
 		Address:     "http://localhost:8200",
-		Token:       "kgb-dev-root-token",
+		Token:       os.Getenv("VAULT_TOKEN"),
 		TransitPath: "transit",
 		KeyName:     "kgb-messaging-kek",
 	}

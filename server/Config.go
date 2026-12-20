@@ -35,9 +35,10 @@ type Config struct {
 	Environment     string
 	Version         string
 	MaxRequestSize  int64
-	EnableProfiling bool
-	ShutdownTimeout time.Duration
-	ServerType      ServerType
+	EnableProfiling   bool
+	ShutdownTimeout   time.Duration
+	ReadHeaderTimeout time.Duration
+	ServerType        ServerType
 }
 
 func DefaultConfig(serverType ServerType) *Config {
@@ -46,9 +47,10 @@ func DefaultConfig(serverType ServerType) *Config {
 		Environment:     "dev",
 		Version:         "dev",
 		MaxRequestSize:  10 << 20, // 10 MB
-		EnableProfiling: false,
-		ShutdownTimeout: 15 * time.Second,
-		ServerType:      serverType,
+		EnableProfiling:   false,
+		ShutdownTimeout:   15 * time.Second,
+		ReadHeaderTimeout: 10 * time.Second,
+		ServerType:        serverType,
 	}
 }
 

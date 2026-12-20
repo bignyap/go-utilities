@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/bignyap/go-utilities/logger"
 	"github.com/bignyap/go-utilities/websocket"
@@ -31,5 +32,6 @@ func main() {
 	})
 
 	log.Println("WebSocket server listening on :8080/ws")
-	log.Fatal(http.ListenAndServe(":8080", nil))
+	srv := &http.Server{Addr: ":8080", ReadHeaderTimeout: 5 * time.Second}
+	log.Fatal(srv.ListenAndServe())
 }

@@ -99,7 +99,7 @@ func ParseNullUnixTime32FromForm(r *http.Request, fields []string) (map[string]s
 		if !v.Valid {
 			result[k] = sql.NullInt32{Valid: false}
 		} else {
-			result[k] = sql.NullInt32{Int32: int32(v.Int64), Valid: true}
+			result[k] = sql.NullInt32{Int32: converter.ClampInt32(v.Int64), Valid: true}
 		}
 	}
 	return result, nil

@@ -87,9 +87,14 @@ func NewHTTPServer(cfg *Config, opts ...HTTPServerOption) *HTTPServer {
 	s.ensureDefaults()
 	s.middleware.Apply(s.router)
 
+	readHeaderTimeout := cfg.ReadHeaderTimeout
+	if readHeaderTimeout <= 0 {
+		readHeaderTimeout = 10 * time.Second
+	}
 	s.httpServer = &http.Server{
-		Addr:    ":" + cfg.Port,
-		Handler: s.router,
+		Addr:              ":" + cfg.Port,
+		Handler:           s.router,
+		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
 	return s

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -126,9 +127,9 @@ func (c *Connection) Connect() error {
 			return fmt.Errorf("failed to parse pgx DSN: %w", err)
 		}
 
-		cfg.MaxConns = int32(c.PoolConfig.MaxOpenConns)
+		cfg.MaxConns = int32(min(max(c.PoolConfig.MaxOpenConns, 0), math.MaxInt32)) // #nosec G115 -- bounds checked above
 		if c.PoolConfig.MaxIdleConns > 0 {
-			cfg.MinConns = int32(c.PoolConfig.MaxIdleConns)
+			cfg.MinConns = int32(min(c.PoolConfig.MaxIdleConns, math.MaxInt32)) // #nosec G115 -- bounds checked above
 		}
 		if c.PoolConfig.ConnMaxIdleTime > 0 {
 			cfg.MaxConnIdleTime = c.PoolConfig.ConnMaxIdleTime

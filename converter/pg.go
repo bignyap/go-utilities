@@ -1,20 +1,32 @@
 package converter
 
 import (
+	"math"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+// ClampInt32 converts an int64 to int32, clamping to [math.MinInt32, math.MaxInt32].
+func ClampInt32(v int64) int32 {
+	if v > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if v < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(v)
+}
+
 func ToPgInt4(ptr *int) pgtype.Int4 {
 	if ptr == nil {
 		return pgtype.Int4{Valid: false}
 	}
-	return pgtype.Int4{Int32: int32(*ptr), Valid: true}
+	return pgtype.Int4{Int32: ClampInt32(int64(*ptr)), Valid: true}
 }
 
 func ToPgInt4FromTime(t time.Time) pgtype.Int4 {
-	return pgtype.Int4{Int32: int32(t.Unix()), Valid: true}
+	return pgtype.Int4{Int32: ClampInt32(t.Unix()), Valid: true}
 }
 
 func ToPgInt4FromTimePtr(ptr *time.Time) pgtype.Int4 {
@@ -73,7 +85,7 @@ func ToPgInt4FromTimeOrDate(t *TimeOrDate) pgtype.Int4 {
 		return pgtype.Int4{Valid: false}
 	}
 	return pgtype.Int4{
-		Int32: int32(t.Unix()),
+		Int32: ClampInt32(t.Unix()),
 		Valid: true,
 	}
 }

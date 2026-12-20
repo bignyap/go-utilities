@@ -127,7 +127,7 @@ func NullInt32ToTime(input *sql.NullInt32) *time.Time {
 
 func IntPtrToNullInt32(ptr *int) sql.NullInt32 {
 	if ptr != nil {
-		return sql.NullInt32{Int32: int32(*ptr), Valid: true}
+		return sql.NullInt32{Int32: ClampInt32(int64(*ptr)), Valid: true}
 	}
 	return sql.NullInt32{Valid: false}
 }
