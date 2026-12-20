@@ -18,6 +18,20 @@ func ClampInt32(v int64) int32 {
 	return int32(v)
 }
 
+// SafeInt32 converts an int to int32, clamping to [math.MinInt32, math.MaxInt32].
+func SafeInt32(v int) int32 {
+	return ClampInt32(int64(v))
+}
+
+// SafeInt32Ptr safely converts an *int to *int32 (returning nil for nil input).
+func SafeInt32Ptr(v *int) *int32 {
+	if v == nil {
+		return nil
+	}
+	out := SafeInt32(*v)
+	return &out
+}
+
 func ToPgInt4(ptr *int) pgtype.Int4 {
 	if ptr == nil {
 		return pgtype.Int4{Valid: false}
