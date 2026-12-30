@@ -84,3 +84,25 @@ func TestNewTracingHTTPClient_Pooled(t *testing.T) {
 		t.Errorf("expected MaxIdleConnsPerHost to be 50, got %d", baseTransport.MaxIdleConnsPerHost)
 	}
 }
+
+func TestDisableRetries_MakesSingleAttempt(t *testing.T) {
+	attempts := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	cfg := httpclient.DefaultConfig()
+	cfg.DisableRetries = true
+	cfg.CircuitBreakerCommand = "test-disable-retries"
+
+	client := httpclient.NewHTTPClient(server.URL, cfg, nil)
+	resp, err := client.Get(server.URL + "/fail")
+	if err == nil && resp != nil {
+		_ = resp.Body.Close()
+	}
+	if attempts != 1 {
+		t.Fatalf("expected exactly 1 attempt with DisableRetries=true, got %d", attempts)
+	}
+}

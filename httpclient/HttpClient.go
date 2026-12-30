@@ -47,6 +47,7 @@ type Client interface {
 type ClientConfig struct {
 	Timeout                time.Duration
 	RetryCount             int
+	DisableRetries         bool // When true, keeps RetryCount=0 (safe for non-idempotent payment/refund APIs)
 	BackoffInitial         time.Duration
 	BackoffMax             time.Duration
 	CircuitBreakerCommand  string
@@ -108,7 +109,9 @@ func (c *ClientConfig) applyDefaults() {
 	if c.Timeout == 0 {
 		c.Timeout = defaults.Timeout
 	}
-	if c.RetryCount == 0 {
+	if c.DisableRetries {
+		c.RetryCount = 0
+	} else if c.RetryCount == 0 {
 		c.RetryCount = defaults.RetryCount
 	}
 	if c.BackoffInitial == 0 {
